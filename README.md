@@ -26,23 +26,23 @@ This project implements a **Retrieval-Augmented Generation (RAG)** pipeline. It 
 ```bash
    git clone [https://github.com/Yadegari2000]
    cd [intelligent-rag-api]
-
+```
 
 2.Create and activate virtual environment:
 ```bash
    python -m venv venv
    source venv/bin/activate
-   
+```   
 
 3.Install dependencies:
 ```bash
    pip install -r requirements.txt
-   
+```   
 
 4.Run the server:
 ```bash
    uvicorn src.main:app --reload
-   
+```   
 
 
    

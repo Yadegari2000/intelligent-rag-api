@@ -29,16 +29,19 @@ This project implements a **Retrieval-Augmented Generation (RAG)** pipeline. It 
 
 
 2.Create and activate virtual environment:
-       python -m venv venv
-       source venv/bin/activate
+```bash
+   python -m venv venv
+   source venv/bin/activate
    
 
 3.Install dependencies:
-    pip install -r requirements.txt
+```bash
+   pip install -r requirements.txt
    
 
 4.Run the server:
-    uvicorn src.main:app --reload
+```bash
+   uvicorn src.main:app --reload
    
 
 

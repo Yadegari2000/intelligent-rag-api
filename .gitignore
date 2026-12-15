@@ -1,9 +1,31 @@
-venv/
+# Python
 __pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+build/
+dist/
+*.egg-info/
+
+# Environment Variables (VERY IMPORTANT)
 .env
+.env.local
+.env.*.local
+
+# Database & Vector Stores (Avoid uploading large DB files)
+my_vector_db/
 chroma_db/
-*.pyc
-tests/__pycache__/
-src/my_vector_db
-src/__pycache__/
+*.db
+*.sqlite
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
 

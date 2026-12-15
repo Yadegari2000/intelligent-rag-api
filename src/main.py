@@ -1,8 +1,8 @@
 import logging
 from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel
-from knowledge import LocalKnowledgeBase
-from fastapi import Form
+from pydantic import BaseModel, field_validator
+from src.config import settings
+from src.knowledge import LocalKnowledgeBase
 
 # Configure logging for production-grade observability
 logging.basicConfig(
@@ -11,26 +11,35 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Pydantic Schemas for request/response validation
+# Pydantic Schemas for request and response validation
 class QueryRequest(BaseModel):
     question: str
-
-class UploadRequest(BaseModel):
-    text: str
-
 
 
 class QueryResponse(BaseModel):
     answer: str
 
-# Initialize FastAPI application
+
+class UploadRequest(BaseModel):
+    text: str
+
+    @field_validator("text")
+    @classmethod
+    def text_must_not_be_empty(cls, v: str) -> str:
+        """Validate that the uploaded text is not empty or consisting only of whitespace."""
+        if not v.strip():
+            raise ValueError("Text cannot be empty")
+        return v.strip()
+
+
+# Initialize FastAPI application using loaded settings
 app = FastAPI(
-    title="Intelligent RAG API",
+    title=settings.app_name,
     description="An API to upload documents and query them using LLM and Vector DB",
     version="1.0.0"
 )
 
-# Initialize KnowledgeBase
+# Initialize KnowledgeBase component safely
 try:
     kb = LocalKnowledgeBase()
     logger.info("✅ LocalKnowledgeBase initialized successfully.")
@@ -38,10 +47,12 @@ except Exception as e:
     logger.error(f"❌ Failed to initialize KnowledgeBase: {e}")
     raise e
 
+
 @app.get("/", tags=["Health Check"])
 async def health_check():
-    """Check the service health status"""
-    return {"status": "online", "service": "Intelligent RAG API"}
+    """Check the service health and operational status."""
+    return {"status": "online", "service": settings.app_name}
+
 
 @app.post(
     "/query", 
@@ -51,9 +62,7 @@ async def health_check():
     summary="Ask a question based on uploaded context"
 )
 async def ask_question(request: QueryRequest):
-    """
-    Retrieve an answer from the LLM using the relevant context stored in the vector database.
-    """
+    """Retrieve an answer from the LLM using relevant context stored in the vector database."""
     logger.info(f"Incoming query: {request.question}")
     try:
         answer = kb.answer_query(request.question)
@@ -74,12 +83,10 @@ async def ask_question(request: QueryRequest):
 
 
 @app.post("/upload", tags=["Data Ingestion"])
-async def upload_text(text: str = Form(...)): 
-    if not text.strip():
-        raise HTTPException(status_code=400, detail="Text cannot be empty")
-    
+async def upload_text(request: UploadRequest):
+    """Ingest and index a text document into the local vector knowledge base."""
     try:
-        kb.add_document(text)
+        kb.add_document(request.text)
         return {"message": "Document added successfully!"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

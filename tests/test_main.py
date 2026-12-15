@@ -27,3 +27,16 @@ def test_upload_valid_text_success():
     response = client.post("/upload", json={"text": "این یک متن تستی برای پایگاه دانش است."})
     assert response.status_code == 200
     assert response.json() == {"message": "Document added successfully!"}
+
+
+def test_query_endpoint_success():
+    # 1. آپلود سند حاوی کد
+    upload_res = client.post("/upload", json={"text": "The secret code is 98765. Python is great."})
+    assert upload_res.status_code == 200
+
+    # 2. ارسال سوال
+    response = client.post("/query", json={"question": "What is the secret code?"})
+    assert response.status_code == 200
+    
+    data = response.json()
+    assert "98765" in data["answer"]

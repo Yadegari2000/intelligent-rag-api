@@ -92,7 +92,6 @@ class LocalKnowledgeBase:
 
             self.collection.add(**add_kwargs)
 
-
         print("✅ Document indexed and saved to disk.")
         
         return len(chunks)            
@@ -121,7 +120,6 @@ class LocalKnowledgeBase:
 
         if where:
             query_args["where"] = where
-
 
         return self.collection.query(**query_args)
 

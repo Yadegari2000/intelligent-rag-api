@@ -17,6 +17,7 @@ dist/
 
 # Database & Vector Stores (Avoid uploading large DB files)
 my_vector_db/
+:memory:
 chroma_db/
 *.db
 *.sqlite

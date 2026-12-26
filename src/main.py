@@ -1,6 +1,6 @@
 import logging
 from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, ValidationError
 from src.config import settings
 from src.knowledge import LocalKnowledgeBase
 
@@ -15,9 +15,25 @@ logger = logging.getLogger(__name__)
 class QueryRequest(BaseModel):
     question: str
 
+    @field_validator("question")
+    @classmethod
+    def text_must_not_be_empty(cls, value: str) -> str:
+        """Ensure question is not empty or whitespace-only."""
+        if not value.strip():
+            raise ValueError("Question can not be empty")
+        return value.strip()
+
 
 class QueryResponse(BaseModel):
     answer: str
+
+    @field_validator("answer")
+    @classmethod
+    def text_must_not_be_empty(cls, value: str) -> str:
+        """Ensure response is not empty or whitespace-only."""
+        if not value.strip():
+            raise ValueError("Answer can not be empty")
+        return value.strip()    
 
 
 class UploadRequest(BaseModel):

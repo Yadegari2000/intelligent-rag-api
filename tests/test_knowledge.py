@@ -2,6 +2,9 @@ import pytest
 from src.config import settings
 from src.knowledge import LocalKnowledgeBase
 from unittest.mock import patch
+import pytest
+from src.knowledge import Text
+from src.resilience import generate_with_validation_feedback
 
 
 @pytest.fixture
@@ -187,3 +190,57 @@ def test_get_embedding_retries_on_failure():
         assert len(emb) == 768
         # Verify function was called twice (first failed, second succeeded)
         assert mock_emb.call_count == 2
+
+def validate(raw: str) -> str:
+    """Validate raw LLM output with the Text model."""
+    return Text(text=raw).text
+
+
+def test_success_first_attempt():
+    calls = []
+
+    def fake_llm(prompt: str) -> str:
+        calls.append(prompt)
+        return "  valid answer  "
+
+    result = generate_with_validation_feedback("q?", fake_llm, validate)
+    assert result == "valid answer"
+    assert len(calls) == 1
+
+
+def test_success_second_attempt_after_feedback():
+    prompts = []
+    responses = iter(["   ", "corrected answer"])
+
+    def fake_llm(prompt: str) -> str:
+        prompts.append(prompt)
+        return next(responses)
+
+    result = generate_with_validation_feedback(
+        "q?", fake_llm, validate, max_attempts=3
+    )
+    assert result == "corrected answer"
+    assert len(prompts) == 2
+    assert "previous response was invalid" in prompts[1].lower()
+    assert "can not be empty" in prompts[1].lower()
+
+
+def test_raises_runtime_error_after_max_attempts():
+    calls = {"n": 0}
+
+    def fake_llm(prompt: str) -> str:
+        calls["n"] += 1
+        return ""
+
+    with pytest.raises(RuntimeError):
+        generate_with_validation_feedback(
+            "q?", fake_llm, validate, max_attempts=3
+        )
+    assert calls["n"] == 3
+
+
+def test_invalid_max_attempts():
+    with pytest.raises(ValueError):
+        generate_with_validation_feedback(
+            "q?", lambda p: "x", validate, max_attempts=0
+        )

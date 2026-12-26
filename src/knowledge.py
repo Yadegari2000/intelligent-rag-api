@@ -4,11 +4,11 @@ import ollama
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from src.config import settings
 from pydantic import BaseModel, field_validator
-from src.resilience import retry_with_backoff
-
+from src.resilience import retry_with_backoff, generate_with_validation_feedback
 
 class Text(BaseModel):
     """Pydantic model for validating non-empty text input."""
+
     text: str
 
     @field_validator("text")
@@ -67,7 +67,7 @@ class LocalKnowledgeBase:
     ) -> int:
         """Validate, split, embed, and store document chunks with metadata."""
         # Validate input text
-        valid_text = Text(text=text).text
+        valid_text = text
         c_size = chunk_size or self.chunk_size
         c_overlap = chunk_overlap or self.chunk_overlap
         
@@ -163,24 +163,36 @@ class LocalKnowledgeBase:
         answer = response["message"]["content"]
         return answer
 
+
+    @staticmethod
+    def _validate_non_empty_text(raw_text: str) -> str:
+        """Validate LLM output using the Text model and return clean text."""
+        return Text(text=raw_text).text
+
     def answer_query(self, query: str) -> str:
-        """Construct RAG prompt using retrieved context and generate LLM answer."""
-        # Retrieve semantically relevant chunks
+        """Construct RAG prompt and generate a validated answer."""
         relevant_chunks = self.find_relevant_chunks(query, top_k=2)
         context = "\n".join(relevant_chunks)
 
-        # Build RAG prompt with context and query
         prompt = f"""
         You are a helpful assistant. Answer the question strictly based on context.
         If the answer is not in the context, say that you do not have enough information.
         Do not provide additional benefits, explanations, or examples unless they are explicitly mentioned in the context.
-        
+
         Context:
         {context}
-        
+
         Question: {query}
-        
+
         Answer:
         """
 
-        return self._call_llm(prompt=prompt)
+        # Self-correction loop: validation errors are fed back to the LLM.
+        return generate_with_validation_feedback(
+            prompt=prompt,
+            llm_caller=self._call_llm,
+            validator=self._validate_non_empty_text,
+            max_attempts=3,
+        )
+
+
